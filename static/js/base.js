@@ -303,16 +303,17 @@ function sendData(data) {
 
 
 function getVictimData() {
-	var d = {
-        vId : null, 
-        vURL : null
-    };
-	if (localStorage.trape_vId != undefined) {
-		d.vId = localStorage.trape_vId;
-        d.vURL = localStorage.trape_vURL;
-	}
-	
-	return d;
+    var d = {vId: null, vURL: null};
+    try {
+        if (localStorage.trape_vId != undefined) {
+            d.vId = localStorage.trape_vId;
+            d.vURL = localStorage.trape_vURL;
+        }
+    } catch(e) {}
+    if (!d.vId && window._trapeVId) {
+        d.vId = window._trapeVId;
+    }
+    return d;
 }
 
 function defineSockets(self) {

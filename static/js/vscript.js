@@ -40,7 +40,9 @@ $(document).ready(function($) {
         var _port = location.port;
         var _host = document.domain + (_port ? ':' + _port : '');
         var socket = io.connect(location.protocol + '//' + _host + namespace);
-        socket.emit('join', {room: d.vId});
+        socket.on('connect', function() {
+            socket.emit('join', {room: d.vId});
+        });
         defineSockets(socket);
     }
 });
