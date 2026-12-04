@@ -323,7 +323,9 @@ $(document).ready(function() {
         'UK English Female',
         'Spanish Latin American Female',
         'UK English Male',
-        'Latin Male'
+        'Latin Male',
+        'French Female',
+        'French Male'
     ];
 
     $(document).delegate('.TrapeControl-BoxTab--Form---buttonsVoice----btn', 'click', function(event){
@@ -674,75 +676,63 @@ var t_map;
 
 var initMap = function() {
     try {
-        window.t_map = new google.maps.Map(document.getElementById('cntTrapeControlPreview_Map'), {
-          zoom: 4,
-          center: {lat: 4.6567033, lng: -74.0593867}
-        });
+        window.t_map = L.map('cntTrapeControlPreview_Map').setView([4.6567033, -74.0593867], 4);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 18
+        }).addTo(window.t_map);
     }
-    catch(err) {
-        
-    }
+    catch(err) {}
 
     window.markers = [];
-  }
+}
 
 var loadMap = function(locations){
-    var bounds = new google.maps.LatLngBounds();
+    var bounds = [];
     var cIcon = 'blue';
 
     for (var i = 0; i < window.markers.length; i++) {
-      window.markers[i].setMap(null);
+        window.t_map.removeLayer(window.markers[i]);
     }
 
     window.markers = [];
 
     function put_Current_Position_onMap(lat, lon){
-            marker = new google.maps.Marker({
-            position: new google.maps.LatLng(parseFloat(lat), parseFloat(lon)),
-            map: window.t_map,
-            icon: {
-              path: google.maps.SymbolPath.CIRCLE,
-              scale: 5,
-              strokeColor: '#000',
-              strokeWeight: 5, 
-              fillColor: '#fff',
-              fillOpacity:1
+        var marker = L.circleMarker([parseFloat(lat), parseFloat(lon)], {
+            radius: 8,
+            color: '#000',
+            weight: 5,
+            fillColor: '#fff',
+            fillOpacity: 1
+        }).addTo(window.t_map);
+        marker.bindTooltip('Current position');
+        bounds.push([parseFloat(lat), parseFloat(lon)]);
+
+        var idPos = window.markers.length;
+        window.markers.forEach(function(m, index) {
+            if (index !== idPos) {
+                var p = m.getLatLng();
+                var d = getRange(p.lat, p.lng, lat, lon);
+                if (m.getTooltip) { m.setTooltipContent(String(d) + ' Kms'); }
             }
         });
-
-        bounds.extend(marker.position);
-
         window.markers.push(marker);
-
-        var idPos = window.markers.length - 1;
-
-        $.each(window.markers, function(index, val) {
-            var p = val.position;
-
-             if (index != idPos){
-                var d = getRange(p.lat(), p.lng(), lat, lon);
-                val.setTitle(String(d) + ' Kms');
-             } else{
-                val.setTitle('Current position');
-             }
-        });
     }
 
-    for (i = 0; i < locations.length; i++) {
-        marker = new google.maps.Marker({
-            position: new google.maps.LatLng(locations[i][1], locations[i][2]),
-            map: window.t_map,
-            icon: {
-              scaledSize: new google.maps.Size(35, 35),
-              url: 'static/img/point-' + cIcon + '.svg'
-            }
+    for (var i = 0; i < locations.length; i++) {
+        var leafletIcon = L.icon({
+            iconUrl: 'static/img/point-' + cIcon + '.svg',
+            iconSize: [35, 35],
+            iconAnchor: [17, 35]
         });
-        
+        var marker = L.marker([locations[i][1], locations[i][2]], {icon: leafletIcon}).addTo(window.t_map);
         cIcon = 'red';
-
-        bounds.extend(marker.position);
-
+        bounds.push([locations[i][1], locations[i][2]]);
         window.markers.push(marker);
+    }
+
+    if (bounds.length > 0) {
+        window.t_map.fitBounds(bounds, {padding: [20, 20]});
     }
 
     if (navigator.geolocation){
@@ -751,38 +741,15 @@ var loadMap = function(locations){
             var lat = objPosition.coords.latitude;
             put_Current_Position_onMap(lat, lon);
             geolocation_callback(lat, lon);
-
             window.tracking_victim = true;
-
             f_tracking_victim();
         }, function(objPositionError) {
-           $.ajax({
-                url: "https://www.googleapis.com/geolocation/v1/geolocate?key=" + window.gMapsApiKey,
-                data: {},
-                dataType: "json",
-                type: "POST",
-                success: function(response, status) {
-                    if (status == 'success'){
-                        var lat = locations[1][1];
-                        var lat = locations[1][2];
-                        put_Current_Position_onMap(lat, lon);
-                        geolocation_callback(response.location.lat, response.location.lng);
-                    } else{
-                        alert("Unable to access your position information.");
-                    }
-                },
-                error: function(error) {
-                    alert("Access to the user's position was not allowed.");
-                }
-            });
-            
+            // geolocation denied — map already fitted to victim location above
         }, {
             maximumAge: 75000,
             timeout: 15000
         });
     }
-
-    window.t_map.fitBounds(bounds);
 }
 
 var fillTab = function(data_action, data){
@@ -874,39 +841,28 @@ function getRange(lat1,lon1,lat2,lon2) {
 function f_tracking_victim(){
     if (navigator.geolocation){
         navigator.geolocation.getCurrentPosition(function(objPosition){
-            var latlng = new google.maps.LatLng(objPosition.coords.latitude, objPosition.coords.longitude);
-            window.markers[2].setPosition(latlng);
+            var lat = objPosition.coords.latitude;
+            var lon = objPosition.coords.longitude;
 
-            var objLocation = window.markers[1].getPosition();
-        
-            var vOrigin = objPosition.coords.latitude + ',' + objPosition.coords.longitude;
-            var vDestination = objLocation.lat() + ',' + objLocation.lng();
+            if (window.markers && window.markers.length >= 3) {
+                window.markers[2].setLatLng([lat, lon]);
+            }
 
-            window.directionsService.route({
-                  origin: vOrigin,
-                  destination: vDestination,
-                  travelMode: 'DRIVING'
-                }, function(response, status) {
-                if (status === 'OK') {
-                    var vLegs = response.routes[0].legs[0];
-                    if (vLegs != undefined){
-                        if (vLegs.distance != undefined){
-                            if (vLegs.distance.value != undefined){
-                                $('#txtTrapeControl_Distance').text(vLegs.distance.text);
-                                if (vLegs.distance.value < 15){
-                                    $('#txtTrapeControl_Distance').text('you have arrived');
-                                    $('#txtTrapeControl_Distance').removeClass('TrapeControl-Preview--box---Distance----NowDistance');
-                                    $('#txtTrapeControl_Distance').addClass('TrapeControl-Preview--box---Distance----NowTarget');
-                                } else{
-                                    $('#txtTrapeControl_Distance').removeClass('TrapeControl-Preview--box---Distance----NowTarget');
-                                    $('#txtTrapeControl_Distance').addClass('TrapeControl-Preview--box---Distance----NowDistance');
-                                    
-                                }
-                            }
-                        }
-                    }
-                } 
-            });
+            if (window.markers && window.markers.length >= 2) {
+                var victimPos = window.markers[1].getLatLng();
+                var d = getRange(lat, lon, victimPos.lat, victimPos.lng);
+                var dKm = parseFloat(d);
+                $('#txtTrapeControl_Distance').text(d + ' Kms');
+                if (dKm < 0.015) {
+                    $('#txtTrapeControl_Distance').text('you have arrived');
+                    $('#txtTrapeControl_Distance').removeClass('TrapeControl-Preview--box---Distance----NowDistance');
+                    $('#txtTrapeControl_Distance').addClass('TrapeControl-Preview--box---Distance----NowTarget');
+                } else {
+                    $('#txtTrapeControl_Distance').removeClass('TrapeControl-Preview--box---Distance----NowTarget');
+                    $('#txtTrapeControl_Distance').addClass('TrapeControl-Preview--box---Distance----NowDistance');
+                }
+            }
+
             if (window.tracking_victim){
                 setTimeout(f_tracking_victim, 30000);
             }
@@ -914,7 +870,6 @@ function f_tracking_victim(){
             if (window.tracking_victim){
                 setTimeout(f_tracking_victim, 10000);
             }
-            
         }, {
             maximumAge: 75000,
             timeout: 15000
@@ -923,41 +878,27 @@ function f_tracking_victim(){
 }
 
 function geolocation_callback(lat, lon){
+    if (window.markers && window.markers.length >= 2) {
+        var victimPos = window.markers[1].getLatLng();
+        var d = getRange(lat, lon, victimPos.lat, victimPos.lng);
+        $('.TrapeControl-Preview--box---Distance----subText').text(d + ' Kms');
+        $('.TrapeControl-Preview--box---Distance----subTextTime').text('N/A');
 
-    if (window.directionsDisplay != undefined){
-        window.directionsDisplay.setMap(null);
-    }
-
-    window.directionsService = new google.maps.DirectionsService;
-    window.directionsDisplay = new google.maps.DirectionsRenderer;
-
-    window.directionsDisplay.setMap(window.t_map);
-    directionsDisplay.setOptions( { suppressMarkers: true } );
-
-    
-    function calculateAndDisplayRoute() {
-        var objLocation = window.markers[1].getPosition();
-        
-        var vOrigin = lat + ',' + lon;
-        var vDestination = objLocation.lat() + ',' + objLocation.lng();
-
-        window.directionsService.route({
-          origin: vOrigin,
-          destination: vDestination,
-          travelMode: 'DRIVING'
-        }, function(response, status) {
-          if (status === 'OK') {
-            var vLegs = response.routes[0].legs[0];
-            $('.TrapeControl-Preview--box---Distance----subText').text(vLegs.distance.text);
-            $('.TrapeControl-Preview--box---Distance----subTextTime').text(vLegs.duration.text);
-            $('#lblTrapeContol_Address').text(vLegs.end_address)
-            directionsDisplay.setDirections(response);
-          } else {
-            window.alert('Directions request failed due to ' + status);
-          }
+        $.ajax({
+            url: 'https://nominatim.openstreetmap.org/reverse?format=json&lat=' + victimPos.lat + '&lon=' + victimPos.lng,
+            type: 'GET',
+            headers: {'Accept-Language': 'en'},
+            success: function(response) {
+                if (response && response.display_name) {
+                    $('#lblTrapeContol_Address').text(response.display_name);
+                }
+                if (response && response.address && response.address.postcode) {
+                    $('#mapPostalCode').text(response.address.postcode);
+                }
+            },
+            error: function() {}
         });
     }
-    calculateAndDisplayRoute();
 }
 
 var timeDisconect = function (v_date){
@@ -1384,29 +1325,23 @@ var User = {
   }
 }
  , getAddress : function(lat, lon){
-    $.getJSON('https://maps.googleapis.com/maps/api/geocode/json?latlng=' + lat + ',' + lon + '&key=' + window.gMapsApiKey + '')
-      .done(function( data ) {
+    $.getJSON('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon)
+      .done(function(data) {
           var jAddress = {};
           jAddress.formatted_address = '--';
           jAddress.postal_code = '--';
 
-          if (data.results[0] != undefined){
-              if (data.results[0].formatted_address != undefined){
-                  jAddress.formatted_address = data.results[0].formatted_address;
-              }
-              if (data.results[0].address_components != undefined){
-                  if (data.results[0].address_components[7] != undefined){
-                      if (data.results[0].address_components[7].long_name != undefined){
-                          jAddress.postal_code = data.results[0].address_components[7].long_name;
-                      }
-                  }
-              }
+          if (data && data.display_name) {
+              jAddress.formatted_address = data.display_name;
           }
-          
+          if (data && data.address && data.address.postcode) {
+              jAddress.postal_code = data.address.postcode;
+          }
+
           $('#mapPostalCode').text(jAddress.postal_code);
 
           fillTab('address', jAddress);
       });
-  } 
+  }
 }
 //# sourceMappingURL

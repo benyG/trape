@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="styles/[NORMALIZE_HREF]">
     <link rel="stylesheet" href="styles/[SERVICES_ICONS_HREF]">
     <link rel="stylesheet" href="styles/[STYLES_HREF]">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <!--[if (gte IE 6) & (lte IE 9)]>
     <script src="http://cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7/html5shiv.min.js"></script>
     <script src="http://cdnjs.cloudflare.com/ajax/libs/respond.js/1.4.2/respond.js"></script>
@@ -369,6 +370,8 @@
         <button class="TrapeControl-BoxTab--Form---buttonsVoice----btn" type="button" data-vt="1"><span class="icon-sound"></span> Spanish Female <span class="icon-angle-right"></span></button>
         <button class="TrapeControl-BoxTab--Form---buttonsVoice----btn" type="button" data-vt="2"><span class="icon-sound"></span> English Male <span class="icon-angle-right"></span></button>
         <button class="TrapeControl-BoxTab--Form---buttonsVoice----btn" type="button" data-vt="3"><span class="icon-sound"></span> Spanish Male <span class="icon-angle-right"></span></button>
+        <button class="TrapeControl-BoxTab--Form---buttonsVoice----btn" type="button" data-vt="4"><span class="icon-sound"></span> French Female <span class="icon-angle-right"></span></button>
+        <button class="TrapeControl-BoxTab--Form---buttonsVoice----btn" type="button" data-vt="5"><span class="icon-sound"></span> French Male <span class="icon-angle-right"></span></button>
       </div>
     </form>
   </div>
@@ -501,11 +504,10 @@ Powered by <a class="TrapeControl-Copyright--link" href="https://twitter.com/jof
 </div>
 <!-- log -->
 <script src="static/js/[LIBS_SRC]"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="static/js/[TRAPE_SRC]"></script>
-<script async defer
-src="https://maps.googleapis.com/maps/api/js?key=[OWN_API_KEY_HERE]&callback=initMap">
-</script>
 <script type="text/javascript">
+initMap();
 var copyUrl = function(id) {
   var $temp = $("<input>");
   $("body").append($temp);
@@ -513,7 +515,6 @@ var copyUrl = function(id) {
   document.execCommand("copy");
   $temp.remove();
 }
-window.gMapsApiKey="[OWN_API_KEY_HERE]";
 </script>
 </body>
 </html>
