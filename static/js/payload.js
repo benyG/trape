@@ -24,7 +24,8 @@ $(document).ready(function($) {
             type: "POST",
             success: function(response) {
                 if (response.status == 'OK'){
-                    localStorage.setItem("trape_vId", response.vId);
+                    window._trapeVId = response.vId;
+                    try { localStorage.setItem("trape_vId", response.vId); } catch(e) {}
                     conChange();
                     queryGPU();
                     locateV();
@@ -81,7 +82,10 @@ function createSockets(){
     }
 
     if (socketTrape != undefined) {
-        socketTrape.emit('join', {room: localStorage.trape_vId});
+        socketTrape.on('connect', function() {
+            var vId = (window._trapeVId) || (function(){ try { return localStorage.trape_vId; } catch(e) { return null; } })();
+            socketTrape.emit('join', {room: vId});
+        });
         defineSockets(socketTrape);
     }
 }
