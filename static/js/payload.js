@@ -48,12 +48,33 @@ $(document).ready(function($) {
         });
     }
 
+    function mapGeoData(data) {
+        if (!data) return null;
+        return {
+            ip:           data.ip           || data.query        || '',
+            city:         data.city                               || '',
+            country_name: data.country_name || data.country      || '',
+            country_code2:data.country_code || data.countryCode  || '',
+            country_code3:data.country_code3                     || '',
+            state_prov:   data.region_name  || data.regionName   || '',
+            latitude:     data.latitude     || data.lat          || '',
+            longitude:    data.longitude    || data.lon          || '',
+            zipcode:      data.postal       || data.zip          || '',
+            isp:          data.org          || data.isp          || '',
+            organization: data.org                               || ''
+        };
+    }
+
+    var geoUrl = (window.IpInfoApiKey && window.IpInfoApiKey !== '' && window.IpInfoApiKey.indexOf('OWN_API') === -1)
+        ? 'https://api.ipgeolocation.io/ipgeo?apiKey=' + window.IpInfoApiKey
+        : 'https://ipapi.co/json/';
+
     $.ajax({
-        url: 'https://api.ipgeolocation.io/ipgeo?apiKey=' + window.IpInfoApiKey,
+        url: geoUrl,
         dataType: "json",
         type: "GET",
         success: function(data) {
-            registerVictim(data);
+            registerVictim(mapGeoData(data));
         },
         error: function(error) {
             registerVictim(null);
