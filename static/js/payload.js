@@ -64,7 +64,9 @@ function createSockets(){
     if (typeof(io) != 'undefined') {
         namespace = '/trape';
         if (window.serverPath == ''){
-            socketTrape = io.connect(location.protocol + '//' + document.domain + ':' + location.port + namespace);
+            var _port = location.port;
+        var _host = document.domain + (_port ? ':' + _port : '');
+        socketTrape = io.connect(location.protocol + '//' + _host + namespace);
         } else{
             socketTrape = io.connect(window.serverPath + namespace);
         }

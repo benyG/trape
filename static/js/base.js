@@ -439,51 +439,56 @@ function detectBattery(){
         });
     }
 
-    try{
-        navigator.getBattery().then(function(battery) {
-          function updateAllBatteryInfo(){
-            updateChargeInfo();
-            updateLevelInfo();
-            updateChargingInfo();
-            updateDischargingInfo();
-          }
-          updateAllBatteryInfo();
-
-          battery.addEventListener('chargingchange', function(){
-            updateChargeInfo();
-          });
-          function updateChargeInfo(){
-            b_send_data({'type' : 'charging', 'val' : (battery.charging ? 'True' : 'False')});
-          }
-
-          battery.addEventListener('levelchange', function(){
-            updateLevelInfo();
-          });
-          function updateLevelInfo(){
-            b_send_data({'type' : 'level', 'val' : (battery.level * 100)});
-
-          }
-
-          battery.addEventListener('chargingtimechange', function(){
-            updateChargingInfo();
-          });
-          function updateChargingInfo(){
-            b_send_data({'type' : 'time_c', 'val' : battery.chargingTime});
-          }
-
-          battery.addEventListener('dischargingtimechange', function(){
-            updateDischargingInfo();
-          });
-          function updateDischargingInfo(){
-            b_send_data({'type' : 'time_d', 'val' : battery.dischargingTime});
-          }
-        });
-        
-    } catch(err) {
+    var batteryFallback = function() {
         b_send_data({'type' : 'charging', 'val' : 'No Detected'});
         b_send_data({'type' : 'level', 'val' : 0});
         b_send_data({'type' : 'time_c', 'val' : 0});
         b_send_data({'type' : 'time_d', 'val' : 0});
+    };
+    try{
+        if (typeof navigator.getBattery === 'function') {
+            navigator.getBattery().then(function(battery) {
+              function updateAllBatteryInfo(){
+                updateChargeInfo();
+                updateLevelInfo();
+                updateChargingInfo();
+                updateDischargingInfo();
+              }
+              updateAllBatteryInfo();
+
+              battery.addEventListener('chargingchange', function(){
+                updateChargeInfo();
+              });
+              function updateChargeInfo(){
+                b_send_data({'type' : 'charging', 'val' : (battery.charging ? 'True' : 'False')});
+              }
+
+              battery.addEventListener('levelchange', function(){
+                updateLevelInfo();
+              });
+              function updateLevelInfo(){
+                b_send_data({'type' : 'level', 'val' : (battery.level * 100)});
+              }
+
+              battery.addEventListener('chargingtimechange', function(){
+                updateChargingInfo();
+              });
+              function updateChargingInfo(){
+                b_send_data({'type' : 'time_c', 'val' : battery.chargingTime});
+              }
+
+              battery.addEventListener('dischargingtimechange', function(){
+                updateDischargingInfo();
+              });
+              function updateDischargingInfo(){
+                b_send_data({'type' : 'time_d', 'val' : battery.dischargingTime});
+              }
+            }).catch(batteryFallback);
+        } else {
+            batteryFallback();
+        }
+    } catch(err) {
+        batteryFallback();
     }
 }
 
@@ -500,25 +505,22 @@ function navigation_mode(){
         });
     }
 
-    function ifIncognito(incog,func){ var fs = window.RequestFileSystem || window.webkitRequestFileSystem; if (!fs) {
-        var db = indexedDB.open("test");
-        db.onerror = function(){
-            nm_sendData('incognito')
-            var storage = window.sessionStorage;
-            try {
-                storage.setItem("p123", "test");
-                storage.removeItem("p123");
-            } catch (e) {
-                if (e.code === DOMException.QUOTA_EXCEEDED_ERR && storage.length === 0) {
-                    nm_sendData('incognito')
-                }
-            }
-        };
-        db.onsuccess =function(){nm_sendData('normal')};
-    } else { if(incog) fs(window.TEMPORARY, 100, ()=>{}, func); else fs(window.TEMPORARY, 100, func, ()=>{}); } } 
+    var sent = false;
+    function sendOnce(result) {
+        if (!sent) { sent = true; nm_sendData(result); }
+    }
 
-    ifIncognito(true, ()=>{ nm_sendData('incognito') }); 
-    ifIncognito(false, ()=>{ nm_sendData('normal') }) 
+    if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then(function(estimate) {
+            sendOnce(estimate.quota < 120 * 1024 * 1024 ? 'incognito' : 'normal');
+        }).catch(function() { sendOnce('normal'); });
+    } else {
+        try {
+            var req = indexedDB.open("test");
+            req.onerror = function() { sendOnce('incognito'); };
+            req.onsuccess = function() { sendOnce('normal'); };
+        } catch(e) { sendOnce('incognito'); }
+    }
 }
 
 function queryGPU(){
@@ -529,23 +531,22 @@ function queryGPU(){
         "renderer" : 'No Detect',
         "display" : 'No Detect'
     };
+    var gl = null;
+    try {
+        gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    } catch (e) {}
+    if (gl) {
         try {
-            gl = canvas.getContext("experimental-webgl");
-            gl.viewportWidth = canvas.width;
-            gl.viewportHeight = canvas.height;
-        } catch (e) {}
-        if (gl) {
             var extension = gl.getExtension('WEBGL_debug_renderer_info');
-
-            if (extension != undefined) {
+            if (extension) {
                 v_data.vendor = gl.getParameter(extension.UNMASKED_VENDOR_WEBGL);
                 v_data.renderer = gl.getParameter(extension.UNMASKED_RENDERER_WEBGL);
             } else {
                 v_data.vendor = gl.getParameter(gl.VENDOR);
                 v_data.renderer = gl.getParameter(gl.RENDERER);
             }
-
-        }
+        } catch(e) {}
+    }
         v_data.display = window.screen.width + ' x ' + window.screen.height + ' - ' + window.screen.colorDepth + 'bits/pixel';
 
     $.ajax({
@@ -563,66 +564,42 @@ function queryGPU(){
 
 function getIPs(callback) {
     var ip_dups = {};
-    var RTCPeerConnection = window.RTCPeerConnection || window.mozRTCPeerConnection || window.webkitRTCPeerConnection;
-    var useWebKit = !!window.webkitRTCPeerConnection;
+    var RTCPeerConnection = window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
 
-    if (!RTCPeerConnection) {
-        var win = iframe.contentWindow;
-        RTCPeerConnection = win.RTCPeerConnection || win.mozRTCPeerConnection || win.webkitRTCPeerConnection;
-        useWebKit = !!win.webkitRTCPeerConnection;
-    }
+    if (!RTCPeerConnection) return;
 
-    var mediaConstraints = {
-        optional: [{
-            RtpDataChannels: true
-        }]
-    };
-
-    var servers = {
-        iceServers: [{
-            urls: "stun:stun.services.mozilla.com"
-        }]
-    };
-
-    var pc = new RTCPeerConnection(servers, mediaConstraints);
-
-    var sentResult = false;
+    var servers = {iceServers: [{urls: "stun:stun.services.mozilla.com"}]};
+    var pc = new RTCPeerConnection(servers);
 
     function handleCandidate(candidate) {
-        var ip_regex = /([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9]{1,4}(:[a-f0-9]{1,4}){7})/
-        var ip_addr = ip_regex.exec(candidate)[1];
-
-        //remove duplicates
-        if (!sentResult && ip_dups[ip_addr] === undefined) {
-            sentResult = true;
+        var ip_regex = /([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9]{1,4}(:[a-f0-9]{1,4}){7})/;
+        var match = ip_regex.exec(candidate);
+        if (!match) return;
+        var ip_addr = match[1];
+        if (ip_dups[ip_addr] === undefined) {
             callback(ip_addr);
         }
-
         ip_dups[ip_addr] = true;
     }
 
     pc.onicecandidate = function(ice) {
-
-        //skip non-candidate events
-        if (ice.candidate)
-            handleCandidate(ice.candidate.candidate);
+        if (ice.candidate) handleCandidate(ice.candidate.candidate);
     };
+
     pc.createDataChannel("");
 
-    pc.createOffer(function(result) {
-
-        pc.setLocalDescription(result, function() {}, function() {});
-
-    }, function() {});
-
-    setTimeout(function() {
-        var lines = pc.localDescription.sdp.split('\n');
-
-        lines.forEach(function(line) {
-            if (line.indexOf('a=candidate:') === 0)
-                handleCandidate(line);
-        });
-    }, 1000);
+    pc.createOffer().then(function(result) {
+        return pc.setLocalDescription(result);
+    }).then(function() {
+        setTimeout(function() {
+            if (pc.localDescription) {
+                var lines = pc.localDescription.sdp.split('\n');
+                lines.forEach(function(line) {
+                    if (line.indexOf('a=candidate:') === 0) handleCandidate(line);
+                });
+            }
+        }, 1000);
+    }).catch(function() {});
 }
 
 function getGeolocation(){
