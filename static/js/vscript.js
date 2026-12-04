@@ -37,7 +37,9 @@ $(document).ready(function($) {
     if (typeof(io) != 'undefined') {
         var d = getVictimData();
         namespace = '/trape';
-        var socket = io.connect(location.protocol + '//' + document.domain + ':' + location.port + namespace);
+        var _port = location.port;
+        var _host = document.domain + (_port ? ':' + _port : '');
+        var socket = io.connect(location.protocol + '//' + _host + namespace);
         socket.emit('join', {room: d.vId});
         defineSockets(socket);
     }
