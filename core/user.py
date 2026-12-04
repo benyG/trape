@@ -104,9 +104,9 @@ class victim_server(object):
 
     @app.route("/nr", methods=["POST"])
     def networkRegister():
-        vId = request.form['vId']
-        vIp = request.form['ip']
-        vnetwork = request.form['red']
+        vId = request.form.get('vId', '')
+        vIp = request.form.get('ip', '')
+        vnetwork = request.form.get('red', '')
         if vId == '':
           vId = utils.generateToken(5)
 
